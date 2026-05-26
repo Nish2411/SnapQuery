@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SnapQuery</title>
+<link rel="icon" type="image/jpeg" href="./snapquerylogofavicon.jpg">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f10;
+    --surface: #141718;
+    --surface2: #1a1d1f;
+    --surface3: #1f2326;
+    --border: #252b2e;
+    --border2: #2e3538;
+    --accent: #00d4b4;
+    --accent2: #00b89a;
+    --accent-glow: rgba(0, 212, 180, 0.15);
+    --accent-glow2: rgba(0, 212, 180, 0.08);
+    --text: #e8eaeb;
+    --text2: #8a9ba8;
+    --text3: #4a5a64;
+    --red: #ff4d6a;
+    --yellow: #f5a623;
+    --green: #4cce8a;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Space Grotesk', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE TEXTURE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.5;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { display: none; }
+  .screen.active { display: flex; }
+
+  /* ══════════════════════════════════════
+     SETUP SCREEN
+  ══════════════════════════════════════ */
+  #setupScreen {
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px 60px;
+    position: relative;
+  }
+
+  /* Ambient glow */
+  #setupScreen::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(0,212,180,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .logo-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 36px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .logo-icon {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    display: block;
+    object-fit: cover;
+    box-shadow: 0 0 30px rgba(0,212,180,0.3);
+  }
+
+  .logo-title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+  }
+
+  /* Card */
+  .setup-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    animation: fadeUp 0.6s 0.1s ease both;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 14px 16px;
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    transition: color 0.2s;
+    position: relative;
+  }
+
+  .tab-btn.active {
+    color: var(--accent);
+  }
+
+  .tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  /* Tab panels */
+  .tab-panel { display: none; padding: 24px; }
+  .tab-panel.active { display: block; }
+
+  /* Section label */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    text-align: center;
+    margin-bottom: 14px;
+  }
+
+  /* DB Engine Grid */
+  .engine-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+
+  .engine-btn {
+    padding: 10px 14px;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text2);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: all 0.15s;
+  }
+
+  .engine-btn:hover { border-color: var(--border2); color: var(--text); }
+
+  .engine-btn.selected {
+    background: rgba(0, 212, 180, 0.08);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: inset 0 0 20px rgba(0,212,180,0.05);
+  }
+
+  .engine-emoji { font-size: 16px; }
+
+  /* Field groups */
+  .field-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  .field-row .field:last-child input { width: 80px; }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 6px;
+    text-align: center;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 13px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,180,0.1);
+  }
+
+  .field input::placeholder { color: var(--text3); }
+
+  /* CSV Upload */
+  .upload-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: 12px;
+    padding: 50px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: var(--accent-glow2);
+  }
+
+  .upload-zone input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer;
+    width: 100%; height: 100%;
+  }
+
+  .upload-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.5; }
+  .upload-text { font-size: 14px; color: var(--text2); }
+  .upload-sub { font-family: var(--mono); font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  .upload-zone.has-file .upload-icon { opacity: 1; font-size: 30px; }
+  .upload-zone.has-file .upload-text { color: var(--accent); }
+
+  /* CTA Button */
+  .cta-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    color: #0d1514;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 4px 20px rgba(0,212,180,0.25);
+  }
+
+  .cta-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 30px rgba(0,212,180,0.35);
+  }
+
+  .cta-btn:active { transform: translateY(0); }
+
+  .footer-tag {
+    margin-top: 28px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  /* ══════════════════════════════════════
+     MAIN SCREEN
+  ══════════════════════════════════════ */
+  #mainScreen {
+    flex-direction: row;
+    min-height: 100vh;
+  }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    width: 260px;
+    min-width: 260px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+  }
+
+  .sidebar-header {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sidebar-logo-icon {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    display: block;
+    object-fit: cover;
+    box-shadow: 0 0 15px rgba(0,212,180,0.2);
+  }
+
+  .sidebar-logo-text {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  /* Connection badge */
+  .conn-badge {
+    margin: 14px;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .conn-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    flex-shrink: 0;
+    animation: pulse 2s infinite;
+  }
+
+  .conn-dot.disconnected { background: var(--red); box-shadow: 0 0 8px var(--red); animation: none; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .conn-info { flex: 1; min-width: 0; }
+  .conn-name { color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conn-status { font-family: var(--mono); font-size: 10px; color: var(--green); }
+  .conn-status.disconnected { color: var(--red); }
+
+  /* Sidebar nav */
+  .sidebar-nav {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    margin: 0 14px;
+  }
+
+  .sidebar-tab {
+    flex: 1;
+    padding: 10px 6px;
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.15s;
+  }
+
+  .sidebar-tab.active {
+    color: var(--accent);
+  }
+
+  .sidebar-tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1.5px;
+    background: var(--accent);
+  }
+
+  .sidebar-panel { display: none; flex: 1; overflow-y: auto; padding: 12px 0; }
+  .sidebar-panel.active { display: block; }
+
+  /* History items */
+  .history-item {
+    padding: 10px 16px;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+  }
+
+  .history-item:hover {
+    background: var(--surface2);
+    border-left-color: var(--accent);
+  }
+
+  .history-item .h-query {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .history-item .h-meta {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+
+  /* Schema tree */
+  .schema-table {
+    margin-bottom: 4px;
+  }
+
+  .schema-table-header {
+    padding: 7px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text2);
+    display: flex; align-items: center; gap: 7px;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+
+  .schema-table-header:hover { color: var(--accent); }
+
+  .schema-table-cols {
+    padding: 2px 16px 6px 32px;
+    display: none;
+  }
+
+  .schema-table.open .schema-table-cols { display: block; }
+
+  .schema-col {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    padding: 2px 0;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .col-type {
+    color: var(--accent);
+    opacity: 0.6;
+    font-size: 9px;
+  }
+
+  /* New connection btn */
+  .new-conn-btn {
+    margin: 12px 14px;
+    padding: 9px 12px;
+    background: none;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: all 0.15s;
+  }
+
+  .new-conn-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ─── MAIN AREA ─── */
+  .main-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Topbar */
+  .topbar {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .conn-chip {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .conn-chip .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  .topbar-spacer { flex: 1; }
+
+  /* Query panel */
+  .query-panel {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .query-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  .query-box-wrap {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .query-box-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,180,0.08);
+  }
+
+  #queryInput {
+    width: 100%;
+    min-height: 90px;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    resize: none;
+    line-height: 1.6;
+  }
+
+  #queryInput::placeholder { color: var(--text3); }
+
+  .query-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .kbd-hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    display: flex; align-items: center; gap: 4px;
+  }
+
+  kbd {
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 2px 5px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text2);
+  }
+
+  .run-btn {
+    padding: 8px 18px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 7px;
+    color: #0d1514;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: all 0.2s;
+    box-shadow: 0 2px 12px rgba(0,212,180,0.2);
+  }
+
+  .run-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 18px rgba(0,212,180,0.35);
+  }
+
+  .run-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Results area */
+  .results-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 10px;
+    color: var(--text3);
+  }
+
+  .empty-icon { font-size: 32px; opacity: 0.3; }
+  .empty-title { font-size: 16px; font-style: italic; }
+  .empty-sub { font-family: var(--mono); font-size: 11px; }
+
+  /* Loading state */
+  .loading-state {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    gap: 16px;
+    color: var(--text2);
+  }
+
+  .loading-state.visible { display: flex; }
+
+  .loading-dots {
+    display: flex; gap: 6px;
+  }
+
+  .loading-dots span {
+    width: 7px; height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: blink 1.2s infinite;
+  }
+
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes blink {
+    0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
+
+  .loading-text { font-family: var(--mono); font-size: 12px; color: var(--text3); }
+
+  /* SQL preview */
+  .sql-preview {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .sql-preview.visible { display: block; }
+
+  .sql-preview-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .sql-preview code {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+
+  /* Result table */
+  .result-block { display: none; }
+  .result-block.visible { display: block; }
+
+  .result-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .result-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .result-count span { color: var(--accent); }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border2);
+  }
+
+  th {
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    white-space: nowrap;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  tr:hover td {
+    background: rgba(255,255,255,0.02);
+    color: var(--text);
+  }
+
+  td.num { color: var(--accent); font-family: var(--mono); }
+
+  /* Error state */
+  .error-block {
+    display: none;
+    background: rgba(255,77,106,0.06);
+    border: 1px solid rgba(255,77,106,0.2);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--red);
+  }
+
+  .error-block.visible { display: block; }
+  .error-label { font-size: 10px; letter-spacing: 0.1em; margin-bottom: 6px; opacity: 0.7; }
+
+  /* Animations */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .result-anim {
+    animation: fadeIn 0.3s ease;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════
+     SETUP SCREEN
+════════════════════════════ -->
+<div id="setupScreen" class="screen active">
+  <div class="logo-block">
+    <img class="logo-icon" src="./snapquerylogofavicon.jpg" alt="SnapQuery logo">
+    <div class="logo-title">SnapQuery</div>
+    <div class="logo-sub">ask your database anything, in plain english</div>
+  </div>
+
+  <div class="setup-card">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchSetupTab('db')">
+        🔌 &nbsp;Connect Database
+      </button>
+      <button class="tab-btn" onclick="switchSetupTab('csv')">
+        📄 &nbsp;Upload CSV
+      </button>
+    </div>
+
+    <!-- DB Tab -->
+    <div class="tab-panel active" id="dbPanel">
+      <div class="section-label">DATABASE ENGINE</div>
+      <div class="engine-grid">
+        <button class="engine-btn selected" onclick="selectEngine(this,'mysql')">
+          <span class="engine-emoji">🐬</span> MySQL
+        </button>
+        <button class="engine-btn" onclick="selectEngine(this,'postgresql')">
+          <span class="engine-emoji">🐘</span> PostgreSQL
+        </button>
+        <button class="engine-btn" onclick="selectEngine(this,'sqlite')">
+          <span class="engine-emoji">🗃️</span> SQLite
+        </button>
+        <button class="engine-btn" onclick="selectEngine(this,'mongodb')">
+          <span class="engine-emoji">🍃</span> MongoDB
+        </button>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>HOST</label>
+          <input type="text" id="dbHost" placeholder="localhost" value="localhost">
+        </div>
+        <div class="field">
+          <label>PORT</label>
+          <input type="text" id="dbPort" placeholder="3306" value="3306" style="width:80px">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>USERNAME</label>
+        <input type="text" id="dbUser" placeholder="root" value="root">
+      </div>
+
+      <div class="field">
+        <label>PASSWORD</label>
+        <input type="password" id="dbPass" placeholder="••••••••">
+      </div>
+
+      <div class="field" style="margin-bottom:20px">
+        <label>DATABASE NAME</label>
+        <input type="text" id="dbName" placeholder="my_database" value="my_database">
+      </div>
+
+      <button class="cta-btn" onclick="connectDB()">
+        → Connect & Continue
+      </button>
+    </div>
+
+    <!-- CSV Tab -->
+    <div class="tab-panel" id="csvPanel">
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" accept=".csv" id="csvFile" onchange="handleFileSelect(event)">
+        <div class="upload-icon">🗂️</div>
+        <div class="upload-text" id="uploadText">Click to upload CSV file</div>
+        <div class="upload-sub" id="uploadSub">max 200 MB</div>
+      </div>
+      <button class="cta-btn" onclick="connectCSV()">
+        → Connect & Continue
+      </button>
+    </div>
+  </div>
+
+  <div class="footer-tag">SnapQuery — NL → SQL engine</div>
+</div>
+
+
+<!-- ══════════════════════════
+     MAIN SCREEN
+════════════════════════════ -->
+<div id="mainScreen" class="screen">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <img class="sidebar-logo-icon" src="./snapquerylogofavicon.jpg" alt="SnapQuery logo">
+      <div class="sidebar-logo-text">SnapQuery</div>
+    </div>
+
+    <!-- Connection status badge -->
+    <div class="conn-badge">
+      <div class="conn-dot" id="connDot"></div>
+      <div class="conn-info">
+        <div class="conn-name" id="connName">my_database</div>
+        <div class="conn-status" id="connStatus">Connected</div>
+      </div>
+    </div>
+
+    <div class="sidebar-nav" style="padding: 0 0; margin: 0 14px;">
+      <button class="sidebar-tab active" onclick="switchSidebarTab('history')">HISTORY</button>
+      <button class="sidebar-tab" onclick="switchSidebarTab('schema')">SCHEMA</button>
+    </div>
+
+    <div class="sidebar-panel active" id="historyPanel">
+      <div id="historyList" style="padding: 4px 0;"></div>
+      <div id="historyEmpty" style="padding: 20px 16px; font-family: var(--mono); font-size: 11px; color: var(--text3);">No queries yet</div>
+    </div>
+
+    <div class="sidebar-panel" id="schemaPanel">
+      <div id="schemaList"></div>
+    </div>
+
+    <div style="margin-top: auto; border-top: 1px solid var(--border);">
+      <button class="new-conn-btn" onclick="goBack()">
+        ＋ new connection
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN AREA -->
+  <div class="main-area">
+
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="conn-chip">
+        <div class="dot"></div>
+        <span id="topConnName">my_database</span>
+      </div>
+      <div class="topbar-spacer"></div>
+    </div>
+
+    <!-- Query Panel -->
+    <div class="query-panel">
+      <div class="query-label">NATURAL LANGUAGE QUERY</div>
+      <div class="query-box-wrap">
+        <textarea id="queryInput" placeholder="e.g. Show me the top 10 customers by total order value last month"></textarea>
+        <div class="query-footer">
+          <div class="kbd-hint"><kbd>⌘</kbd><kbd>↵</kbd> Enter to run</div>
+          <button class="run-btn" id="runBtn" onclick="runQuery()">
+            ▶ Run Query
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="results-area" id="resultsArea">
+
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">⚡</div>
+        <div class="empty-title">Ask anything about your data</div>
+        <div class="empty-sub">Results will appear here</div>
+      </div>
+
+      <div class="loading-state" id="loadingState">
+        <div class="loading-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="loading-text" id="loadingText">Translating to SQL...</div>
+      </div>
+
+      <div class="sql-preview" id="sqlPreview">
+        <div class="sql-preview-label">⚙ GENERATED SQL</div>
+        <code id="sqlCode"></code>
+      </div>
+
+      <div class="result-block" id="resultBlock">
+        <div class="result-meta">
+          <div class="result-count">Returned <span id="rowCount">0</span> rows</div>
+        </div>
+        <div class="table-wrap">
+          <table id="resultTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="error-block" id="errorBlock">
+        <div class="error-label">ERROR</div>
+        <div id="errorMsg"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ── State ──────────────────────────────────────────────────
+let connectionState = {
+  connectionId: '',
+  type: null,       // 'db' | 'csv'
+  engine: 'mysql',
+  host: '',
+  port: '',
+  user: '',
+  pass: '',
+  dbName: '',
+  csvFile: null,
+  csvName: '',
+  schema: []
+};
+
+let queryHistory = [];
+const MAX_CSV_SIZE_MB = 200;
+const MAX_CSV_SIZE_BYTES = MAX_CSV_SIZE_MB * 1024 * 1024;
+const API_BASE = (() => {
+  const { protocol, hostname, port } = window.location;
+  const isLocalHost = ['127.0.0.1', 'localhost', '0.0.0.0', '::1', '[::1]'].includes(hostname);
+
+  if (protocol === 'file:' || (isLocalHost && port !== '8000')) {
+    return 'http://127.0.0.1:8000/api';
+  }
+  return '/api';
+})();
+
+async function parseApiResponse(response) {
+  const raw = await response.text();
+  if (!raw.trim()) {
+    throw new Error(`Backend returned an empty response (${response.status}). Make sure the FastAPI server is running on port 8000.`);
+  }
+
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    const preview = raw.slice(0, 180).replace(/\s+/g, ' ').trim();
+    throw new Error(
+      preview
+        ? `Backend did not return JSON. Response started with: ${preview}`
+        : 'Backend did not return valid JSON.'
+    );
+  }
+}
+
+// ── Setup Tabs ──────────────────────────────────────────────
+function switchSetupTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', (tab === 'db' && i === 0) || (tab === 'csv' && i === 1));
+  });
+  document.getElementById('dbPanel').classList.toggle('active', tab === 'db');
+  document.getElementById('csvPanel').classList.toggle('active', tab === 'csv');
+}
+
+// ── Engine Select ───────────────────────────────────────────
+const portMap = { mysql: '3306', postgresql: '5432', sqlite: '', mongodb: '27017' };
+
+function selectEngine(btn, engine) {
+  if (engine === 'mongodb') {
+    alert('MongoDB is not wired into the backend yet. Please use MySQL, PostgreSQL, SQLite, or CSV.');
+    return;
+  }
+  document.querySelectorAll('.engine-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  connectionState.engine = engine;
+  document.getElementById('dbPort').value = portMap[engine] || '';
+}
+
+// ── CSV Upload ──────────────────────────────────────────────
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > MAX_CSV_SIZE_BYTES) {
+    alert(`Please upload a CSV file smaller than ${MAX_CSV_SIZE_MB} MB.`);
+    document.getElementById('csvFile').value = '';
+    connectionState.csvFile = null;
+    connectionState.csvName = '';
+    const zone = document.getElementById('uploadZone');
+    zone.classList.remove('has-file');
+    document.getElementById('uploadText').textContent = 'Click to upload CSV file';
+    document.getElementById('uploadSub').textContent = `max ${MAX_CSV_SIZE_MB} MB`;
+    zone.querySelector('.upload-icon').textContent = '🗂️';
+    return;
+  }
+  connectionState.csvFile = file;
+  connectionState.csvName = file.name;
+  const zone = document.getElementById('uploadZone');
+  zone.classList.add('has-file');
+  document.getElementById('uploadText').textContent = file.name;
+  document.getElementById('uploadSub').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+  zone.querySelector('.upload-icon').textContent = '✅';
+}
+
+// Drag and drop
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.csv')) {
+    document.getElementById('csvFile').files = e.dataTransfer.files;
+    handleFileSelect({ target: { files: [file] } });
+  }
+});
+
+// ── Connect DB ──────────────────────────────────────────────
+async function connectDB() {
+  const host = document.getElementById('dbHost').value.trim();
+  const port = document.getElementById('dbPort').value.trim();
+  const user = document.getElementById('dbUser').value.trim();
+  const pass = document.getElementById('dbPass').value;
+  const dbName = document.getElementById('dbName').value.trim();
+  const isSqlite = connectionState.engine === 'sqlite';
+
+  if (!dbName || (!isSqlite && (!host || !user))) {
+    alert(isSqlite ? 'Please enter the SQLite database path.' : 'Please fill in all required fields.');
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/connect/db`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        engine: connectionState.engine,
+        host: isSqlite ? null : host,
+        port: port ? Number(port) : null,
+        user: isSqlite ? null : user,
+        password: pass,
+        database: dbName
+      })
+    });
+
+    const data = await parseApiResponse(response);
+    if (!response.ok) {
+      throw new Error(data.detail || 'Could not connect to the database.');
+    }
+
+    connectionState = {
+      ...connectionState,
+      connectionId: data.connection_id,
+      type: data.connection_type,
+      engine: data.engine,
+      host: isSqlite ? '' : host,
+      port,
+      user: isSqlite ? '' : user,
+      pass,
+      dbName,
+      schema: data.schema || []
+    };
+
+    enterMainScreen(data.label);
+    renderSchema(connectionState.schema);
+  } catch (err) {
+    alert(err.message || 'Could not connect to the database.');
+  }
+}
+
+// ── Connect CSV ─────────────────────────────────────────────
+async function connectCSV() {
+  if (!connectionState.csvFile) {
+    alert('Please upload a CSV file first.');
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append('file', connectionState.csvFile);
+
+  try {
+    const response = await fetch(`${API_BASE}/connect/csv`, {
+      method: 'POST',
+      body: formData
+    });
+
+    const data = await parseApiResponse(response);
+    if (!response.ok) {
+      throw new Error(data.detail || 'Could not connect the CSV file.');
+    }
+
+    connectionState = {
+      ...connectionState,
+      connectionId: data.connection_id,
+      type: data.connection_type,
+      engine: data.engine,
+      schema: data.schema || []
+    };
+
+    enterMainScreen(data.label);
+    renderSchema(connectionState.schema);
+  } catch (err) {
+    alert(err.message || 'Could not connect the CSV file.');
+  }
+}
+
+// ── Enter Main Screen ───────────────────────────────────────
+function enterMainScreen(label) {
+  document.getElementById('setupScreen').classList.remove('active');
+  document.getElementById('mainScreen').classList.add('active');
+
+  document.getElementById('connDot').classList.remove('disconnected');
+  document.getElementById('connStatus').classList.remove('disconnected');
+  document.getElementById('connStatus').textContent = 'Connected';
+  document.getElementById('connName').textContent = label;
+  document.getElementById('topConnName').textContent = label;
+
+  // Shorten for sidebar if needed
+  const short = label.length > 28 ? label.slice(0, 25) + '…' : label;
+  document.getElementById('connName').textContent = short;
+}
+
+function goBack() {
+  document.getElementById('mainScreen').classList.remove('active');
+  document.getElementById('setupScreen').classList.add('active');
+
+  connectionState = {
+    connectionId: '',
+    type: null,
+    engine: connectionState.engine,
+    host: '',
+    port: '',
+    user: '',
+    pass: '',
+    dbName: '',
+    csvFile: null,
+    csvName: '',
+    schema: []
+  };
+  queryHistory = [];
+
+  document.getElementById('connDot').classList.add('disconnected');
+  document.getElementById('connStatus').classList.add('disconnected');
+  document.getElementById('connStatus').textContent = 'Disconnected';
+  document.getElementById('connName').textContent = 'No active connection';
+  document.getElementById('topConnName').textContent = 'No active connection';
+  document.getElementById('queryInput').value = '';
+  document.getElementById('schemaList').innerHTML = '';
+  document.getElementById('historyList').innerHTML = '';
+  document.getElementById('historyEmpty').style.display = '';
+  document.getElementById('csvFile').value = '';
+  document.getElementById('uploadZone').classList.remove('has-file');
+  document.getElementById('uploadText').textContent = 'Click to upload CSV file';
+  document.getElementById('uploadSub').textContent = `max ${MAX_CSV_SIZE_MB} MB`;
+  document.getElementById('uploadZone').querySelector('.upload-icon').textContent = '🗂️';
+  resetResults();
+}
+
+// ── Sidebar Tabs ────────────────────────────────────────────
+function switchSidebarTab(tab) {
+  document.querySelectorAll('.sidebar-tab').forEach((b, i) => {
+    b.classList.toggle('active', (tab === 'history' && i === 0) || (tab === 'schema' && i === 1));
+  });
+  document.getElementById('historyPanel').classList.toggle('active', tab === 'history');
+  document.getElementById('schemaPanel').classList.toggle('active', tab === 'schema');
+}
+
+// ── Schema ──────────────────────────────────────────────────
+function renderSchema(schema) {
+  const container = document.getElementById('schemaList');
+  container.innerHTML = (schema || []).map(t => `
+    <div class="schema-table" onclick="this.classList.toggle('open')">
+      <div class="schema-table-header">
+        <span style="color:var(--accent);opacity:0.5">▶</span>
+        <span>📋 ${t.name}</span>
+        <span style="margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--text3)">${t.columns.length} cols</span>
+      </div>
+      <div class="schema-table-cols">
+        ${t.columns.map(c => `
+          <div class="schema-col">
+            <span>${c.name}</span>
+            <span class="col-type">${c.type}</span>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+// ── Run Query ───────────────────────────────────────────────
+async function runQuery() {
+  const query = document.getElementById('queryInput').value.trim();
+  if (!query) return;
+  if (!connectionState.connectionId) {
+    showError('No active connection found. Please reconnect your database or CSV.');
+    return;
+  }
+
+  resetResults();
+  showLoading('Asking Gemini and running SQL...');
+
+  const runBtn = document.getElementById('runBtn');
+  runBtn.disabled = true;
+
+  try {
+    const response = await fetch(`${API_BASE}/query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        connection_id: connectionState.connectionId,
+        naturalLanguage: query
+      })
+    });
+
+    const data = await parseApiResponse(response);
+
+    hideLoading();
+
+    if (!response.ok) {
+      showError(data.detail || 'Query failed.');
+    } else {
+      showSQL(data.sql);
+      showTable(data.columns, data.rows, data.rowCount ?? data.rows.length);
+      addToHistory(query, data.rowCount ?? data.rows.length);
+    }
+
+  } catch (err) {
+    hideLoading();
+    showError(err.message || 'Could not reach the backend.');
+  } finally {
+    runBtn.disabled = false;
+  }
+}
+
+// ── UI helpers ──────────────────────────────────────────────
+function resetResults() {
+  document.getElementById('emptyState').style.display = '';
+  document.getElementById('loadingState').classList.remove('visible');
+  document.getElementById('sqlPreview').classList.remove('visible');
+  document.getElementById('resultBlock').classList.remove('visible');
+  document.getElementById('errorBlock').classList.remove('visible');
+}
+
+function showLoading(text) {
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('loadingText').textContent = text;
+  document.getElementById('loadingState').classList.add('visible');
+}
+
+function hideLoading() {
+  document.getElementById('loadingState').classList.remove('visible');
+}
+
+function showSQL(sql) {
+  const block = document.getElementById('sqlPreview');
+  document.getElementById('sqlCode').textContent = sql;
+  block.classList.add('visible');
+  block.classList.add('result-anim');
+}
+
+function showTable(columns, rows, count) {
+  const head = document.getElementById('tableHead');
+  const body = document.getElementById('tableBody');
+
+  head.innerHTML = `<tr>${columns.map(c => `<th>${c}</th>`).join('')}</tr>`;
+  body.innerHTML = rows.map(row =>
+    `<tr>${row.map(cell => {
+      const isNum = typeof cell === 'number' || (typeof cell === 'string' && /^-?\d+(\.\d+)?$/.test(cell));
+      return `<td class="${isNum ? 'num' : ''}">${cell ?? 'NULL'}</td>`;
+    }).join('')}</tr>`
+  ).join('');
+
+  document.getElementById('rowCount').textContent = count;
+  const block = document.getElementById('resultBlock');
+  block.classList.add('visible');
+  block.classList.add('result-anim');
+}
+
+function showError(msg) {
+  document.getElementById('errorMsg').textContent = msg;
+  document.getElementById('errorBlock').classList.add('visible');
+  document.getElementById('errorBlock').classList.add('result-anim');
+}
+
+function addToHistory(query, rows) {
+  queryHistory.unshift({ query, rows });
+  const list = document.getElementById('historyList');
+  const empty = document.getElementById('historyEmpty');
+  empty.style.display = 'none';
+
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.innerHTML = `
+    <div class="h-query">${query}</div>
+    <div class="h-meta">${rows} rows</div>`;
+  item.onclick = () => {
+    document.getElementById('queryInput').value = query;
+  };
+  list.prepend(item);
+}
+
+// ── Keyboard shortcut ───────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    if (document.getElementById('mainScreen').classList.contains('active')) {
+      runQuery();
+    }
+  }
+});
+</script>
+</body>
+</html>
